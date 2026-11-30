@@ -1,0 +1,680 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Biblioteca XP</title>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+<style>
+:root {
+  --bg: #10131d;
+  --panel: #1b2030;
+  --purple: #9275ff;
+  --pink: #ed82c4;
+  --text: #f5f3ff;
+  --muted: #a5a7b8;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Arial, sans-serif;
+}
+header {
+  padding: 24px;
+  background: linear-gradient(120deg,#29204c,#171b2b);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
+}
+.logo { font-size: 25px; font-weight: bold; }
+.logo span { color: var(--purple); }
+.xp { color: #f5ce73; font-weight: bold; }
+nav {
+  display: flex;
+  gap: 9px;
+  padding: 15px;
+  overflow-x: auto;
+  background: #171b28;
+}
+button {
+  background: var(--purple);
+  color: white;
+  border: none;
+  border-radius: 9px;
+  padding: 11px 15px;
+  cursor: pointer;
+  font-weight: bold;
+}
+button:hover { filter: brightness(1.15); }
+button.secondary { background: #343a50; }
+button:disabled { opacity: .4; cursor: not-allowed; }
+main { max-width: 1150px; margin: auto; padding: 22px; }
+.panel {
+  background: var(--panel);
+  border-radius: 15px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+h2 { margin-top: 0; }
+.muted { color: var(--muted); font-size: 13px; }
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(140px,1fr));
+  gap: 12px;
+  margin-bottom: 22px;
+}
+.stat {
+  background: var(--panel);
+  padding: 18px;
+  border-radius: 12px;
+}
+.stat strong { display: block; font-size: 25px; margin-top: 8px; }
+.bookshelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill,minmax(145px,1fr));
+  gap: 18px;
+}
+.book {
+  background: #262c40;
+  border-radius: 12px;
+  overflow: hidden;
+  padding-bottom: 12px;
+}
+.book img {
+  width: 100%;
+  height: 190px;
+  object-fit: cover;
+  background: #333;
+}
+.book-info { padding: 10px; }
+.book-info h3 { font-size: 14px; min-height: 34px; }
+.progress {
+  height: 7px;
+  border-radius: 20px;
+  background: #44495d;
+  overflow: hidden;
+  margin: 9px 0;
+}
+.progress div {
+  height: 100%;
+  background: linear-gradient(90deg,var(--purple),var(--pink));
+}
+input, textarea {
+  background: #101522;
+  color: white;
+  border: 1px solid #41465a;
+  padding: 12px;
+  border-radius: 8px;
+  width: 100%;
+  margin: 7px 0 12px;
+}
+textarea { min-height: 130px; resize: vertical; }
+.result {
+  display: flex;
+  gap: 15px;
+  padding: 12px 0;
+  border-bottom: 1px solid #383e50;
+  align-items: center;
+}
+.result img { width: 65px; height: 90px; object-fit: cover; }
+.result div { flex: 1; min-width: 0; }
+.mission {
+  padding: 13px;
+  background: #272d40;
+  border-radius: 10px;
+  margin: 10px 0;
+}
+.mission.done { opacity: .55; }
+.hidden { display: none; }
+footer { text-align: center; color: var(--muted); padding: 30px; }
+#readerText { min-height: 220px; }
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">📚 BIBLIOTECA <span>XP</span></div>
+  <div class="xp">⭐ <span id="xp">0</span> XP</div>
+</header>
+
+<nav>
+  <button onclick="showPage('home')">🏠 Estante</button>
+  <button onclick="showPage('search')">🔎 Explorar livros</button>
+  <button onclick="showPage('scanner')">📷 Scanner</button>
+  <button onclick="showPage('audio')">🎧 Audiobooks</button>
+  <button onclick="showPage('missions')">🎯 Missões</button>
+</nav>
+
+<main>
+
+<!-- ESTANTE -->
+<section id="home">
+  <div class="stats">
+    <div class="stat">📖 Livros concluídos<strong id="completed">0</strong></div>
+    <div class="stat">📚 Vagas disponíveis<strong id="slots">1/1</strong></div>
+    <div class="stat">🏆 Nível<strong id="level">1</strong></div>
+    <div class="stat">🔥 Missões concluídas<strong id="missionCount">0</strong></div>
+  </div>
+
+  <div class="panel">
+    <h2>Minha estante ✨</h2>
+    <p class="muted">Sua coleção de histórias e conhecimentos.</p>
+    <div class="bookshelf" id="shelf"></div>
+  </div>
+
+  <div class="panel">
+    <h2>📈 Sua evolução</h2>
+    <div class="progress"><div id="levelBar" style="width:0%"></div></div>
+    <p id="levelDescription" class="muted"></p>
+  </div>
+</section>
+
+<!-- PESQUISA -->
+<section id="search" class="hidden">
+  <div class="panel">
+    <h2>🔎 Descobrir livros</h2>
+    <p class="muted">Pesquise livros disponíveis no catálogo da Open Library.</p>
+    <input id="query" placeholder="Digite o nome de um livro ou autor...">
+    <button onclick="searchBooks()">Pesquisar</button>
+    <div id="results"></div>
+  </div>
+</section>
+
+<!-- SCANNER -->
+<section id="scanner" class="hidden">
+  <div class="panel">
+    <h2>📷 Scanner de livros físicos</h2>
+    <p class="muted">Fotografe uma página de um livro que você possui ou tem autorização para digitalizar.</p>
+
+    <label>Escolha ou fotografe uma página:</label>
+    <input type="file" id="photo" accept="image/*" capture="environment">
+
+    <button onclick="scanPage()">Reconhecer texto</button>
+    <p id="scanStatus" class="muted"></p>
+
+    <h3>Texto reconhecido</h3>
+    <textarea id="scanText" placeholder="O texto reconhecido aparecerá aqui..."></textarea>
+    <button onclick="sendToAudio()">Enviar para audiobooks</button>
+  </div>
+</section>
+
+<!-- AUDIOBOOK -->
+<section id="audio" class="hidden">
+  <div class="panel">
+    <h2>🎧 Meu estúdio de audiobooks</h2>
+    <p class="muted">Narre textos próprios, de domínio público ou para os quais você tenha autorização.</p>
+
+    <textarea id="audioText" placeholder="Cole ou escreva aqui o texto que deseja ouvir..."></textarea>
+
+    <label>Velocidade da narração</label>
+    <input type="range" id="speed" min="0.7" max="1.5" step="0.1" value="1">
+
+    <label>Voz disponível</label>
+    <select id="voice" style="width:100%;padding:12px;background:#101522;color:white;border-radius:8px;margin:8px 0">
+    </select>
+
+    <button onclick="playAudio()">▶ Ouvir</button>
+    <button class="secondary" onclick="pauseAudio()">⏸ Pausar</button>
+    <button class="secondary" onclick="resumeAudio()">Continuar</button>
+    <button class="secondary" onclick="stopAudio()">⏹ Parar</button>
+    <p id="audioStatus" class="muted"></p>
+  </div>
+</section>
+
+<!-- MISSÕES -->
+<section id="missions" class="hidden">
+  <div class="panel">
+    <h2>🎯 Missões diárias</h2>
+    <p class="muted">Complete desafios para ganhar XP e subir de nível.</p>
+    <div id="missionList"></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  BIBLIOTECA XP · Transforme sua leitura em uma aventura.
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let data = JSON.parse(localStorage.getItem("bibliotecaXP")) || {
+  books: [],
+  xp: 0,
+  completed: 0,
+  missions: [],
+  missionDate: new Date().toDateString()
+};
+
+let voices = [];
+let utterance = null;
+
+function save() {
+  localStorage.setItem("bibliotecaXP", JSON.stringify(data));
+}
+
+function showPage(page) {
+  ["home","search","scanner","audio","missions"].forEach(id =>
+    $(id).classList.toggle("hidden", id !== page)
+  );
+  if (page === "missions") renderMissions();
+}
+
+function getLevel() {
+  if (data.xp >= 1200) return 5;
+  if (data.xp >= 700) return 4;
+  if (data.xp >= 300) return 3;
+  if (data.completed >= 1) return 2;
+  return 1;
+}
+
+function getSlots() {
+  return getLevel();
+}
+
+function addXP(amount) {
+  data.xp += amount;
+  save();
+  render();
+}
+
+function addBook(book) {
+  if (data.books.some(b => b.id === book.id)) {
+    alert("Esse livro já está na sua estante!");
+    return;
+  }
+
+  const active = data.books.filter(b => !b.finished).length;
+
+  if (active >= Math.min(5, getSlots())) {
+    alert("Você precisa concluir um livro ou subir de nível para desbloquear mais vagas!");
+    return;
+  }
+
+  data.books.push({
+    ...book,
+    progress: 0,
+    finished: false,
+    text: ""
+  });
+
+  save();
+  render();
+  alert("Livro adicionado à sua estante!");
+}
+
+async function searchBooks() {
+  const q = $("query").value.trim();
+  if (!q) return;
+
+  $("results").innerHTML = "Pesquisando livros...";
+
+  try {
+    const response = await fetch(
+      "https://openlibrary.org/search.json?q=" + encodeURIComponent(q) + "&limit=12"
+    );
+    const result = await response.json();
+
+    $("results").innerHTML = "";
+
+    result.docs.forEach(book => {
+      const cover = book.cover_i
+        ? `https://covers.openlibrary.org/b/id/${book.cover_i}-M.jpg`
+        : "https://placehold.co/100x150/29204c/ffffff?text=Livro";
+
+      const item = document.createElement("div");
+      item.className = "result";
+
+      const img = document.createElement("img");
+      img.src = cover;
+      img.alt = "Capa do livro";
+
+      const info = document.createElement("div");
+      const title = document.createElement("strong");
+      title.textContent = book.title || "Sem título";
+
+      const author = document.createElement("p");
+      author.className = "muted";
+      author.textContent = (book.author_name || ["Autor desconhecido"]).join(", ");
+
+      const year = document.createElement("p");
+      year.className = "muted";
+      year.textContent = book.first_publish_year || "";
+
+      const btn = document.createElement("button");
+      btn.textContent = "Adicionar à estante";
+
+      btn.onclick = () => addBook({
+        id: book.key,
+        title: book.title || "Livro sem título",
+        author: (book.author_name || ["Desconhecido"]).join(", "),
+        cover,
+        year: book.first_publish_year || ""
+      });
+
+      info.append(title, author, year, btn);
+      item.append(img, info);
+      $("results").appendChild(item);
+    });
+
+    if (!result.docs.length) $("results").textContent = "Nenhum livro encontrado.";
+
+  } catch (error) {
+    $("results").textContent = "Erro na pesquisa. Verifique sua conexão.";
+  }
+}
+
+function render() {
+  $("xp").textContent = data.xp;
+  $("completed").textContent = data.completed;
+  $("level").textContent = getLevel();
+
+  const active = data.books.filter(b => !b.finished).length;
+  $("slots").textContent = active + "/" + getSlots();
+
+  $("missionCount").textContent = data.missions.filter(m => m.done).length;
+
+  const thresholds = [0,0,300,700,1200,1200];
+  const currentLevel = getLevel();
+  const next = thresholds[currentLevel + 1] || 1200;
+  const previous = thresholds[currentLevel] || 0;
+
+  let percentage = currentLevel === 5
+    ? 100
+    : Math.min(100, ((data.xp - previous) / (next - previous)) * 100);
+
+  $("levelBar").style.width = percentage + "%";
+  $("levelDescription").textContent =
+    currentLevel === 5
+      ? "Nível máximo alcançado!"
+      : `${data.xp} XP · Próximo nível: ${next} XP`;
+
+  $("shelf").innerHTML = "";
+
+  if (!data.books.length) {
+    $("shelf").innerHTML = "<p class='muted'>Sua estante está vazia. Explore livros para começar!</p>";
+  }
+
+  data.books.forEach((book,index) => {
+    const card = document.createElement("div");
+    card.className = "book";
+
+    const img = document.createElement("img");
+    img.src = book.cover;
+    img.alt = "Capa de " + book.title;
+
+    const info = document.createElement("div");
+    info.className = "book-info";
+
+    const title = document.createElement("h3");
+    title.textContent = book.title;
+
+    const author = document.createElement("p");
+    author.className = "muted";
+    author.textContent = book.author;
+
+    const percent = document.createElement("span");
+    percent.textContent = book.finished ? "Concluído! 🏆" : book.progress + "% lido";
+
+    const bar = document.createElement("div");
+    bar.className = "progress";
+
+    const fill = document.createElement("div");
+    fill.style.width = book.progress + "%";
+    bar.appendChild(fill);
+
+    info.append(title, author, percent, bar);
+
+    if (!book.finished) {
+      const slider = document.createElement("input");
+      slider.type = "range";
+      slider.min = 0;
+      slider.max = 100;
+      slider.value = book.progress;
+
+      slider.onchange = () => updateProgress(index, Number(slider.value));
+
+      const finish = document.createElement("button");
+      finish.textContent = "Concluir livro";
+      finish.onclick = () => finishBook(index);
+
+      info.append(slider, finish);
+    } else {
+      const done = document.createElement("p");
+      done.textContent = "⭐ Leitura finalizada";
+      info.appendChild(done);
+    }
+
+    card.append(img, info);
+    $("shelf").appendChild(card);
+  });
+}
+
+function updateProgress(index, value) {
+  const book = data.books[index];
+
+  if (value >= 100) {
+    finishBook(index);
+    return;
+  }
+
+  const previous = book.progress;
+  book.progress = value;
+
+  if (value > previous) addXP(Math.floor((value - previous) / 10) * 2);
+  save();
+  render();
+}
+
+function finishBook(index) {
+  const book = data.books[index];
+
+  if (book.finished) return;
+
+  book.progress = 100;
+  book.finished = true;
+  data.completed++;
+
+  addXP(100);
+  save();
+  render();
+
+  alert("Parabéns! Você concluiu um livro e ganhou 100 XP!");
+}
+
+async function scanPage() {
+  const file = $("photo").files[0];
+
+  if (!file) {
+    alert("Escolha uma foto primeiro!");
+    return;
+  }
+
+  $("scanStatus").textContent = "Reconhecendo o texto...";
+
+  try {
+    const result = await Tesseract.recognize(file, "por", {
+      logger: message => {
+        if (message.status) {
+          $("scanStatus").textContent =
+            message.status + " " +
+            Math.round((message.progress || 0) * 100) + "%";
+        }
+      }
+    });
+
+    $("scanText").value = result.data.text;
+    $("scanStatus").textContent = "Texto reconhecido com sucesso!";
+    addXP(10);
+
+  } catch(error) {
+    $("scanStatus").textContent = "Não foi possível reconhecer a imagem.";
+  }
+}
+
+function sendToAudio() {
+  const text = $("scanText").value.trim();
+
+  if (!text) {
+    alert("Primeiro reconheça uma página!");
+    return;
+  }
+
+  $("audioText").value = text;
+  showPage("audio");
+}
+
+function loadVoices() {
+  voices = speechSynthesis.getVoices();
+
+  $("voice").innerHTML = "";
+
+  voices.forEach((voice,index) => {
+    const option = document.createElement("option");
+    option.value = index;
+    option.textContent = voice.name + " (" + voice.lang + ")";
+    $("voice").appendChild(option);
+  });
+
+  const portuguese = voices.findIndex(v => v.lang.toLowerCase().startsWith("pt"));
+
+  if (portuguese >= 0) $("voice").value = portuguese;
+}
+
+function playAudio() {
+  const text = $("audioText").value.trim();
+
+  if (!text) {
+    alert("Digite um texto primeiro!");
+    return;
+  }
+
+  if (!("speechSynthesis" in window)) {
+    alert("Seu navegador não oferece suporte à narração.");
+    return;
+  }
+
+  stopAudio();
+
+  // Divide textos grandes em partes para melhorar a compatibilidade.
+  const chunks = text.match(/[\s\S]{1,2500}/g) || [];
+  let current = 0;
+
+  function speakNext() {
+    if (current >= chunks.length) {
+      $("audioStatus").textContent = "Narração finalizada!";
+      return;
+    }
+
+    utterance = new SpeechSynthesisUtterance(chunks[current]);
+    utterance.rate = Number($("speed").value);
+
+    const selected = voices[Number($("voice").value)];
+    if (selected) utterance.voice = selected;
+
+    utterance.lang = selected?.lang || "pt-BR";
+
+    utterance.onend = () => {
+      current++;
+      speakNext();
+    };
+
+    utterance.onerror = () => {
+      $("audioStatus").textContent = "Não foi possível continuar a narração.";
+    };
+
+    speechSynthesis.speak(utterance);
+    $("audioStatus").textContent = "Reproduzindo parte " + (current + 1) + "/" + chunks.length;
+  }
+
+  speakNext();
+}
+
+function pauseAudio() {
+  speechSynthesis.pause();
+}
+
+function resumeAudio() {
+  speechSynthesis.resume();
+}
+
+function stopAudio() {
+  speechSynthesis.cancel();
+  $("audioStatus").textContent = "Narração parada.";
+}
+
+const dailyMissions = [
+  {id:"read",title:"Leia por 10 minutos",description:"Dedique um tempo à leitura.",xp:30},
+  {id:"progress",title:"Avance 10% em um livro",description:"Continue sua história.",xp:40},
+  {id:"discover",title:"Descubra um livro",description:"Adicione um livro à sua estante.",xp:20},
+  {id:"scan",title:"Digitalize uma página",description:"Experimente o scanner.",xp:20}
+];
+
+function resetDailyMissions() {
+  const today = new Date().toDateString();
+
+  if (data.missionDate !== today) {
+    data.missionDate = today;
+    data.missions = [];
+    save();
+  }
+}
+
+function renderMissions() {
+  resetDailyMissions();
+
+  $("missionList").innerHTML = "";
+
+  dailyMissions.forEach(mission => {
+    const done = data.missions.some(m => m.id === mission.id);
+
+    const div = document.createElement("div");
+    div.className = "mission" + (done ? " done" : "");
+
+    const title = document.createElement("strong");
+    title.textContent = mission.title;
+
+    const desc = document.createElement("p");
+    desc.className = "muted";
+    desc.textContent = mission.description;
+
+    const reward = document.createElement("p");
+    reward.textContent = "⭐ " + mission.xp + " XP";
+
+    const btn = document.createElement("button");
+    btn.textContent = done ? "Concluída ✓" : "Resgatar recompensa";
+    btn.disabled = done;
+
+    btn.onclick = () => {
+      data.missions.push({id:mission.id,done:true});
+      addXP(mission.xp);
+      renderMissions();
+    };
+
+    div.append(title,desc,reward,btn);
+    $("missionList").appendChild(div);
+  });
+}
+
+// Carrega as vozes disponíveis no navegador.
+loadVoices();
+
+if ("speechSynthesis" in window) {
+  speechSynthesis.onvoiceschanged = loadVoices;
+}
+
+resetDailyMissions();
+render();
+</script>
+
+</body>
+</html>
